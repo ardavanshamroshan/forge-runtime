@@ -1,8 +1,6 @@
 # forge-runtime
 
-Thin Application / Provider / Container core for modular FastAPI apps.
-
-Inspired by Laravel-style service providers — **without** ORM frameworks or app scaffolding. This package is the **runtime**. Project shape (console, modules, Alembic) lives in [forge-kit](https://github.com/ardavanshamroshan/forge-kit).
+Thin Application / Provider / Container **runtime** for modular FastAPI apps. Project shape (console, modules, Alembic) lives in [forge-kit](https://github.com/ardavanshamroshan/forge-kit).
 
 ## Why
 
@@ -147,9 +145,14 @@ set_enabled(registry, modules_dir, "auth", True)
 
 ### ASGI
 
+Apps should expose an HTTP front controller:
+
 ```bash
-uvicorn bootstrap.application:app --reload
+uvicorn public.index:app --reload
 ```
+
+`public/index.py` loads `bootstrap/application.py` (where `Application` + providers live).  
+forge-runtime itself is a library — it has no `public/` entry.
 
 ## Guidelines
 
