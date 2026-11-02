@@ -23,6 +23,7 @@ class SQLAlchemyProvider(Provider):
       bind_name: str (default "db_engine")
       session_bind_name: str (default "db_session_factory")
       dependency_bind_name: str (default "get_db")
+      on_boot: Callable[[Application], None] — e.g. patch app database.connection
     """
 
     provider_key = "sqlalchemy"
@@ -59,3 +60,8 @@ class SQLAlchemyProvider(Provider):
 
         self.app.bind(dep_bind, get_db)
         self.app.bind("sqlalchemy", {"engine": engine, "session_factory": session_factory})
+
+    def boot(self) -> None:
+        on_boot = self.config.get("on_boot")
+        if callable(on_boot):
+            on_boot(self.app)

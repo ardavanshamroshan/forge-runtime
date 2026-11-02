@@ -1,6 +1,9 @@
 # forge-runtime
 
-Thin Application / Provider / Container **runtime** for modular FastAPI apps. Project shape (console, modules, Alembic) lives in [forge-kit](https://github.com/ardavanshamroshan/forge-kit).
+Thin Application / Provider / Container **runtime** for modular FastAPI apps.
+
+Project scaffolding → [forge-kit](https://github.com/ardavanshamroshan/forge-kit).  
+Shared Typer console → [forge-console](https://github.com/ardavanshamroshan/forge-console).
 
 ## Why
 
@@ -14,13 +17,15 @@ FastAPI apps need a clear boot story: logging, DB, Redis, routers, lifespan. Cop
 
 ```text
 forge-runtime     → boot primitives + optional DB/Redis providers
-forge-kit         → init CLI + default app template on top of runtime
+forge-console     → Typer CLI (module / make / migrate / route) on runtime
+forge-kit         → init CLI + default app template (runtime + console)
 product app       → domain modules, secrets, Docker, CI
 ```
 
 ## Non-goals
 
 - No project generator (see forge-kit)
+- No Typer console / stubs / Alembic wrappers (see forge-console)
 - No domain models or auth
 - No Masonite / Cleo / MCP
 - Not a replacement for FastAPI itself
@@ -44,6 +49,7 @@ product app       → domain modules, secrets, Docker, CI
 | `SQLAlchemyProvider` | extras — async engine/session |
 | `RedisProvider` | extras — Redis factory |
 | `module_registry` | JSON enable/disable helpers |
+| `redis_startup` / `redis_shutdown` / `engine_shutdown` | composable FastAPI lifespan hooks |
 
 ## Install
 
@@ -112,10 +118,20 @@ Binds `logger`.
 ### SQLAlchemyProvider (`sqlalchemy` extra)
 
 ```python
-(SQLAlchemyProvider, {"url": lambda: settings.database.database_url})
+(
+    SQLAlchemyProvider,
+    {
+        "url": lambda: settings.database.database_url,
+        "on_boot": lambda app: db.configure(
+            engine_obj=app.make("db_engine"),
+            session_factory=app.make("db_session_factory"),
+        ),
+    },
+)
 ```
 
-Binds `db_engine`, `db_session_factory`, `get_db`.
+Binds `db_engine`, `db_session_factory`, `get_db`.  
+Optional `on_boot(app)` runs after register (e.g. patch app `database.connection`).
 
 ### RedisProvider (`redis` extra)
 
@@ -124,12 +140,32 @@ Binds `db_engine`, `db_session_factory`, `get_db`.
     RedisProvider,
     {
         "url": lambda: settings.redis.redis_url,
-        "attach_to_app_state": False,  # app lifespan usually owns state.redis
+        "attach_to_app_state": False,  # prefer explicit lifespan hooks
     },
 )
 ```
 
 Binds `redis_factory`, `get_redis`.
+
+### Lifespan hooks (compose via FastAPIProvider)
+
+One concern each. Wire with `on_startup` / `on_shutdown` (no combined blob):
+
+```python
+from forge_runtime import engine_shutdown, redis_shutdown, redis_startup
+
+(FastAPIProvider, {
+    "title": "API",
+    "on_startup": [redis_startup()],
+    "on_shutdown": [redis_shutdown(), engine_shutdown()],
+})
+```
+
+| Hook | Job |
+|------|-----|
+| `redis_startup` | `app.state.redis = redis_factory()` |
+| `redis_shutdown` | `await app.state.redis.aclose()` |
+| `engine_shutdown` | `await db_engine.dispose()` |
 
 ### Module registry helpers
 
@@ -142,6 +178,8 @@ modules_dir = Path("modules")
 list_modules(registry, modules_dir)
 set_enabled(registry, modules_dir, "auth", True)
 ```
+
+`forge-console` wraps these with app-root path defaults.
 
 ### ASGI
 
@@ -158,24 +196,28 @@ forge-runtime itself is a library — it has no `public/` entry.
 
 **Do**
 
-- Keep this package thin — boot only
+- Keep this package thin — boot + composable hooks only
 - Prefer providers for logging / DB / Redis / FastAPI
 - Pass URLs via config callables from app settings
+- Keep lifespan hooks single-purpose; compose in `FastAPIProvider`
 - Put product routers/modules in the **app**
 - Use optional extras so pure apps stay light
 
 **Don't**
 
-- Don't add Typer console, Alembic, or stubs here (forge-kit)
+- Don't add Typer console, Alembic wrappers, or stubs here (forge-console)
+- Don't add project generators here (forge-kit)
+- Don't glue Redis + DB into one lifespan helper
 - Don't add auth/JWT/domain models
 - Don't force every `Depends()` through the container
 
 **Provider rules**
 
 1. `register()` — bind only  
-2. `boot()` — mount routers / side effects  
-3. Order matters (DB/Redis before FastAPI lifespan that uses them)  
-4. Stable bind names: `db_engine`, `redis_factory`, `fastapi`
+2. `boot()` — mount routers / side effects / `on_boot` callbacks  
+3. Order matters (DB/Redis before FastAPI hooks that use them)  
+4. Stable bind names: `db_engine`, `redis_factory`, `fastapi`  
+5. Lifespan: `on_startup` / `on_shutdown` lists — one concern per hook
 
 ## Develop
 
