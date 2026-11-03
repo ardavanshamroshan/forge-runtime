@@ -59,6 +59,7 @@ product app       → domain modules, JWT/login, role/permission schema, Docker,
 | `SoftDeletes` | extras — soft-delete mixin + global query scope |
 | `RedisProvider` | extras — Redis factory |
 | `Gate` / `Policy` / `AccessProvider` | authorization engine (no RBAC schema) |
+| `EventBus` / `EventBusProvider` | in-process typed event dispatch |
 | `module_registry` | JSON enable/disable helpers |
 | `redis_startup` / `redis_shutdown` / `engine_shutdown` | composable FastAPI lifespan hooks |
 
