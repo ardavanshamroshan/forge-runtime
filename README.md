@@ -8,20 +8,30 @@ FastAPI apps need a clear boot story: logging, DB, Redis, routers, lifespan. Cop
 
 1. **Container** — bind / resolve services  
 2. **Provider** — `register()` then `boot()`  
-3. **Application** — run providers and expose `fastapi`
+3. **Application** — run providers and expose `fastapi`  
+4. **Gate / Policy** — authorization engine (not authentication)
 
 ## Layering
 
 ```text
-forge-runtime     → boot primitives + optional DB/Redis providers
+forge-runtime     → boot primitives + Gate/Policy + optional DB/Redis providers
 forge-kit         → init CLI + default app template on top of runtime
-product app       → domain modules, secrets, Docker, CI
+product app       → domain modules, JWT/login, role/permission schema, Docker, CI
 ```
+
+Like Laravel: `Illuminate\Auth\Access` (Gate) lives in the framework; Spatie-style RBAC and guards live in the app.
+
+| Layer | Laravel | Forge |
+|-------|---------|--------|
+| Gate / Policy engine | `Illuminate\Auth\Access` | **forge-runtime** `access/` |
+| Login / JWT / User | app / guard | product `modules/auth` |
+| roles / permissions tables | Spatie (package/app) | product app + access module |
 
 ## Non-goals
 
 - No project generator (see forge-kit)
-- No domain models or auth
+- No authentication / JWT / User models
+- No roles/permissions tables or seeders (product RBAC)
 - No Masonite / Cleo / MCP
 - Not a replacement for FastAPI itself
 
@@ -43,6 +53,7 @@ product app       → domain modules, secrets, Docker, CI
 | `FastAPIProvider` | FastAPI app + lifespan/routers |
 | `SQLAlchemyProvider` | extras — async engine/session |
 | `RedisProvider` | extras — Redis factory |
+| `Gate` / `Policy` / `AccessProvider` | authorization engine (no RBAC schema) |
 | `module_registry` | JSON enable/disable helpers |
 
 ## Install
@@ -131,6 +142,81 @@ Binds `db_engine`, `db_session_factory`, `get_db`.
 
 Binds `redis_factory`, `get_redis`.
 
+### AccessProvider (Gate / Policy)
+
+Authorization framework only. Policies know nothing about the DB. String abilities
+(e.g. `users.viewAny`) are decided by an app-bound `AbilityResolver` (permission
+repository). JWT, roles, and seeders stay in the product app.
+
+```python
+from forge_runtime import AccessProvider, Application, Gate, Policy
+
+class PostPolicy(Policy):
+    def viewAny(self, user) -> bool:
+        return True
+
+    def update(self, user, post) -> bool:
+        return user.id == post.author_id
+
+def super_admin(user, ability, arguments):
+    return True if getattr(user, "is_super_admin", False) else None
+
+application = Application(
+    providers=[
+        (
+            AccessProvider,
+            {
+                "policies": {Post: PostPolicy, "posts": PostPolicy},
+                "before": super_admin,
+                # "ability_resolver": PermissionRepository(),  # app-bound
+            },
+        ),
+    ],
+)
+
+gate: Gate = application.make("gate")
+gate.can(user, "update", post)           # Policy via model instance
+gate.can(user, "viewAny", Post)          # Policy via model class
+gate.can(user, "posts.viewAny")          # dotted resource.ability
+gate.authorize(user, "update", post)     # raises AuthorizationError if denied
+gate.inspect(user, "update", post)       # InspectResult(allowed, message)
+gate.check(user, ["view", "update"], post)
+gate.can_any(user, ["update", "delete"], post)
+```
+
+**Resolution order**
+
+1. `before` callbacks — non-`None` short-circuits  
+2. registered Policy (instance / class / `"resource.ability"`)  
+3. `AbilityResolver.resolve(...)` if bound  
+4. deny  
+
+**Config keys**
+
+| Key | Meaning |
+|-----|---------|
+| `policies` | `dict[str \| type, type]` resource → Policy class |
+| `before` | callback or list — `(user, ability, args) -> bool \| None` |
+| `ability_resolver` | instance or zero-arg factory implementing `resolve` |
+
+Binds `gate`. Module helpers `can` / `cannot` / `allows` / `denies` / `authorize` /
+`inspect` resolve the Gate from the Container.
+
+**App wiring (product)**
+
+```text
+forge-runtime AccessProvider
+        ↑ bind Gate + optional resolver
+app bootstrap
+        gate.before(super_admin)
+        gate.register("users", UserPolicy)
+        ability_resolver = PermissionRepository
+        ↑
+modules/*/policies/
+modules/access/   # roles, permissions, seed
+modules/auth/     # JWT authentication
+```
+
 ### Module registry helpers
 
 ```python
@@ -158,24 +244,24 @@ forge-runtime itself is a library — it has no `public/` entry.
 
 **Do**
 
-- Keep this package thin — boot only
-- Prefer providers for logging / DB / Redis / FastAPI
-- Pass URLs via config callables from app settings
-- Put product routers/modules in the **app**
-- Use optional extras so pure apps stay light
+- Keep this package thin — boot + authorization engine + composable providers  
+- Prefer providers for logging / DB / Redis / FastAPI / Gate  
+- Pass URLs via config callables from app settings  
+- Put product routers, JWT, and RBAC tables in the **app**  
+- Use optional extras so pure apps stay light  
 
 **Don't**
 
-- Don't add Typer console, Alembic, or stubs here (forge-kit)
-- Don't add auth/JWT/domain models
-- Don't force every `Depends()` through the container
+- Don't add Typer console, Alembic, or stubs here (forge-kit)  
+- Don't add JWT / login / role-permission schema here  
+- Don't force every `Depends()` through the container  
 
 **Provider rules**
 
 1. `register()` — bind only  
 2. `boot()` — mount routers / side effects  
 3. Order matters (DB/Redis before FastAPI lifespan that uses them)  
-4. Stable bind names: `db_engine`, `redis_factory`, `fastapi`
+4. Stable bind names: `db_engine`, `redis_factory`, `fastapi`, `gate`
 
 ## Develop
 
