@@ -4,7 +4,7 @@ from typing import Any
 
 
 class PolicyRegistry:
-    """Map resource key or model type → Policy class (Laravel Gate::policy)."""
+    """Map resource key or model type → Policy class."""
 
     def __init__(self) -> None:
         self._policies: dict[Any, type] = {}

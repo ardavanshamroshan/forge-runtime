@@ -10,7 +10,7 @@ class AuthorizationError(PermissionError):
 
 
 class InspectResult:
-    """Outcome of Gate.inspect — mirrors Laravel's Authorization Response."""
+    """Outcome of Gate.inspect."""
 
     __slots__ = ("allowed", "message")
 
