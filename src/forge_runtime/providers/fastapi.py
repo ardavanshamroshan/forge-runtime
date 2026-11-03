@@ -9,7 +9,7 @@ from fastapi import FastAPI
 from forge_runtime.provider import Provider
 
 
-class FastAPIProvider(Provider):
+class FastAPIServiceProvider(Provider):
     provider_key = "fastapi"
 
     def register(self) -> None:

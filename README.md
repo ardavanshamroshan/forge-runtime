@@ -53,13 +53,13 @@ product app       → domain modules, JWT/login, role/permission schema, Docker,
 | `Application` | Boot container + register/boot providers |
 | `Container` | `bind` / `make` |
 | `Provider` | Lifecycle base |
-| `LoggingProvider` | stdlib logging |
-| `FastAPIProvider` | FastAPI app + lifespan/routers |
-| `SQLAlchemyProvider` | extras — async engine/session |
+| `LoggingServiceProvider` | stdlib logging |
+| `FastAPIServiceProvider` | FastAPI app + lifespan/routers |
+| `SQLAlchemyServiceProvider` | extras — async engine/session |
 | `SoftDeletes` | extras — soft-delete mixin + global query scope |
-| `RedisProvider` | extras — Redis factory |
-| `Gate` / `Policy` / `AccessProvider` | authorization engine (no RBAC schema) |
-| `EventBus` / `EventBusProvider` | in-process typed event dispatch |
+| `RedisServiceProvider` | extras — Redis factory |
+| `Gate` / `Policy` / `AccessServiceProvider` | authorization engine (no RBAC schema) |
+| `EventBus` / `EventBusServiceProvider` | in-process typed event dispatch |
 | `module_registry` | JSON enable/disable helpers |
 | `redis_startup` / `redis_shutdown` / `engine_shutdown` | composable FastAPI lifespan hooks |
 
@@ -78,19 +78,19 @@ uv add --editable /path/to/forge-runtime
 ```python
 from pathlib import Path
 from forge_runtime import Application, Provider
-from forge_runtime.providers import LoggingProvider, FastAPIProvider
+from forge_runtime.providers import LoggingServiceProvider, FastAPIServiceProvider
 
-class PingProvider(Provider):
+class PingServiceProvider(Provider):
     def register(self) -> None:
         self.app.bind("ping", "pong")
 
 application = Application(
     base_path=Path.cwd(),
     providers=[
-        LoggingProvider,
-        (PingProvider, {}),  # (ProviderClass, config dict|callable)
+        LoggingServiceProvider,
+        (PingServiceProvider, {}),  # (ProviderClass, config dict|callable)
         (
-            FastAPIProvider,
+            FastAPIServiceProvider,
             {"title": "Demo", "version": "0.1.0", "debug": True},
         ),
     ],
@@ -102,19 +102,19 @@ app = application.fastapi
 
 Config may be a `dict` or a zero-arg callable returning a `dict`.
 
-### LoggingProvider
+### LoggingServiceProvider
 
 ```python
-(LoggingProvider, {"level": "INFO", "format": "%(levelname)s %(message)s", "name": "app"})
+(LoggingServiceProvider, {"level": "INFO", "format": "%(levelname)s %(message)s", "name": "app"})
 ```
 
 Binds `logger`.
 
-### FastAPIProvider
+### FastAPIServiceProvider
 
 ```python
 (
-    FastAPIProvider,
+    FastAPIServiceProvider,
     {
         "title": "API",
         "version": "0.1.0",
@@ -127,11 +127,11 @@ Binds `logger`.
 )
 ```
 
-### SQLAlchemyProvider (`sqlalchemy` extra)
+### SQLAlchemyServiceProvider (`sqlalchemy` extra)
 
 ```python
 (
-    SQLAlchemyProvider,
+    SQLAlchemyServiceProvider,
     {
         "url": lambda: settings.database.database_url,
         "soft_deletes": True,  # default — install SoftDeletes scope on boot
@@ -183,11 +183,11 @@ await session.get(User, id, execution_options={"with_trashed": True})
 App owns the migration: add nullable `deleted_at`, and prefer partial unique indexes (`WHERE deleted_at IS NULL`) instead of plain unique on soft-deleted rows.  
 Not included: model events / quiet variants.
 
-### RedisProvider (`redis` extra)
+### RedisServiceProvider (`redis` extra)
 
 ```python
 (
-    RedisProvider,
+    RedisServiceProvider,
     {
         "url": lambda: settings.redis.redis_url,
         "attach_to_app_state": False,  # app lifespan usually owns state.redis
@@ -197,14 +197,14 @@ Not included: model events / quiet variants.
 
 Binds `redis_factory`, `get_redis`.
 
-### Lifespan hooks (compose via FastAPIProvider)
+### Lifespan hooks (compose via FastAPIServiceProvider)
 
 One concern each. Wire with `on_startup` / `on_shutdown`:
 
 ```python
 from forge_runtime import engine_shutdown, redis_shutdown, redis_startup
 
-(FastAPIProvider, {
+(FastAPIServiceProvider, {
     "title": "API",
     "on_startup": [redis_startup()],
     "on_shutdown": [redis_shutdown(), engine_shutdown()],
@@ -217,14 +217,14 @@ from forge_runtime import engine_shutdown, redis_shutdown, redis_startup
 | `redis_shutdown` | `await app.state.redis.aclose()` |
 | `engine_shutdown` | `await db_engine.dispose()` |
 
-### AccessProvider (Gate / Policy)
+### AccessServiceProvider (Gate / Policy)
 
 Authorization framework only. Policies know nothing about the DB. String abilities
 (e.g. `users.viewAny`) are decided by an app-bound `AbilityResolver` (permission
 repository). JWT, roles, and seeders stay in the product app.
 
 ```python
-from forge_runtime import AccessProvider, Application, Gate, Policy
+from forge_runtime import AccessServiceProvider, Application, Gate, Policy
 
 class PostPolicy(Policy):
     def viewAny(self, user) -> bool:
@@ -239,7 +239,7 @@ def super_admin(user, ability, arguments):
 application = Application(
     providers=[
         (
-            AccessProvider,
+            AccessServiceProvider,
             {
                 "policies": {Post: PostPolicy, "posts": PostPolicy},
                 "before": super_admin,
@@ -280,14 +280,14 @@ Binds `gate`. Module helpers `can` / `cannot` / `allows` / `denies` / `authorize
 **App wiring (product)**
 
 ```text
-forge-runtime AccessProvider
+forge-runtime AccessServiceProvider
         ↑ bind Gate + optional resolver
 app bootstrap
         gate.before(super_admin)
         gate.register("users", UserPolicy)
         ability_resolver = PermissionRepository
         ↑
-modules/*/policies/
+modules/*/app/policies/
 modules/access/   # roles, permissions, seed
 modules/auth/     # JWT authentication
 ```
@@ -343,6 +343,5 @@ forge-runtime itself is a library — it has no `public/` entry.
 
 ```bash
 uv sync --extra sqlalchemy --extra redis --extra dev
-uv run pytest
-uv run ruff check src tests
+uv run ruff check src
 ```

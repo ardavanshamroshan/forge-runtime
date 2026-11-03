@@ -6,7 +6,7 @@ from forge_runtime.access.gate import Gate
 from forge_runtime.provider import Provider
 
 
-class AccessProvider(Provider):
+class AccessServiceProvider(Provider):
     """Bind Gate on the container.
 
     Optional config:

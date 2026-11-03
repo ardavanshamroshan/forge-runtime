@@ -4,7 +4,7 @@ from forge_runtime.events.bus import EventBus
 from forge_runtime.provider import Provider
 
 
-class EventBusProvider(Provider):
+class EventBusServiceProvider(Provider):
     provider_key = "event_bus"
 
     def register(self) -> None:

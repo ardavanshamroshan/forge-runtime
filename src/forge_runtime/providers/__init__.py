@@ -1,18 +1,18 @@
-from forge_runtime.providers.fastapi import FastAPIProvider
-from forge_runtime.providers.logging import LoggingProvider
+from forge_runtime.providers.fastapi import FastAPIServiceProvider
+from forge_runtime.providers.logging import LoggingServiceProvider
 
-__all__ = ["FastAPIProvider", "LoggingProvider"]
+__all__ = ["FastAPIServiceProvider", "LoggingServiceProvider"]
 
 try:
-    from forge_runtime.providers.sqlalchemy import SQLAlchemyProvider  # noqa: F401
+    from forge_runtime.providers.sqlalchemy import SQLAlchemyServiceProvider  # noqa: F401
 
-    __all__.append("SQLAlchemyProvider")
-except ImportError:
+    __all__.append("SQLAlchemyServiceProvider")
+except ImportError:  # pragma: no cover
     pass
 
 try:
-    from forge_runtime.providers.redis import RedisProvider  # noqa: F401
+    from forge_runtime.providers.redis import RedisServiceProvider  # noqa: F401
 
-    __all__.append("RedisProvider")
-except ImportError:
+    __all__.append("RedisServiceProvider")
+except ImportError:  # pragma: no cover
     pass

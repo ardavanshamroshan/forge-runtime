@@ -8,13 +8,13 @@ from forge_runtime.access.gate import (
     inspect,
 )
 from forge_runtime.access.policy import AbilityResolver, Policy
-from forge_runtime.access.provider import AccessProvider
+from forge_runtime.access.provider import AccessServiceProvider
 from forge_runtime.access.registry import PolicyRegistry
 from forge_runtime.access.results import AuthorizationError, InspectResult
 
 __all__ = [
     "AbilityResolver",
-    "AccessProvider",
+    "AccessServiceProvider",
     "AuthorizationError",
     "Gate",
     "InspectResult",

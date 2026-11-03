@@ -13,7 +13,7 @@ from sqlalchemy.ext.asyncio import (
 from forge_runtime.provider import Provider
 
 
-class SQLAlchemyProvider(Provider):
+class SQLAlchemyServiceProvider(Provider):
     """Bind async SQLAlchemy engine + session factory.
 
     Config:
@@ -34,7 +34,7 @@ class SQLAlchemyProvider(Provider):
         if callable(url):
             url = url()
         if not url:
-            raise ValueError("SQLAlchemyProvider requires config['url']")
+            raise ValueError("SQLAlchemyServiceProvider requires config['url']")
 
         engine_kwargs: dict[str, Any] = {"pool_pre_ping": True}
         engine_kwargs.update(self.config.get("engine_kwargs") or {})
