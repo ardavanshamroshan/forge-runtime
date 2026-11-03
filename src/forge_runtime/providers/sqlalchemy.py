@@ -24,6 +24,7 @@ class SQLAlchemyProvider(Provider):
       session_bind_name: str (default "db_session_factory")
       dependency_bind_name: str (default "get_db")
       soft_deletes: bool (default True) — install SoftDeletes global scope on boot
+      on_boot: Callable[[Application], None] — e.g. patch app database.connection
     """
 
     provider_key = "sqlalchemy"
@@ -66,3 +67,7 @@ class SQLAlchemyProvider(Provider):
             from forge_runtime.orm.soft_deletes import install_soft_delete_scope
 
             install_soft_delete_scope()
+
+        on_boot = self.config.get("on_boot")
+        if callable(on_boot):
+            on_boot(self.app)

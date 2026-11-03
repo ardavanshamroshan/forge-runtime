@@ -1,6 +1,9 @@
 # forge-runtime
 
-Thin Application / Provider / Container **runtime** for modular FastAPI apps. Project shape (console, modules, Alembic) lives in [forge-kit](https://github.com/ardavanshamroshan/forge-kit).
+Thin Application / Provider / Container **runtime** for modular FastAPI apps.
+
+Project scaffolding → [forge-kit](https://github.com/ardavanshamroshan/forge-kit).  
+Shared Typer console → [forge-console](https://github.com/ardavanshamroshan/forge-console).
 
 ## Why
 
@@ -14,22 +17,23 @@ FastAPI apps need a clear boot story: logging, DB, Redis, routers, lifespan. Cop
 ## Layering
 
 ```text
-forge-runtime     → boot primitives + Gate/Policy + optional DB/Redis providers
-forge-kit         → init CLI + default app template on top of runtime
+forge-runtime     → boot + Gate/Policy + SoftDeletes + optional DB/Redis + lifespan hooks
+forge-console     → Typer CLI (module / make / migrate / route) on runtime
+forge-kit         → init CLI + default app template (runtime + console)
 product app       → domain modules, JWT/login, role/permission schema, Docker, CI
 ```
 
-Like Laravel: `Illuminate\Auth\Access` (Gate) lives in the framework; Spatie-style RBAC and guards live in the app.
-
-| Layer | Laravel | Forge |
-|-------|---------|--------|
-| Gate / Policy engine | `Illuminate\Auth\Access` | **forge-runtime** `access/` |
-| Login / JWT / User | app / guard | product `modules/auth` |
-| roles / permissions tables | Spatie (package/app) | product app + access module |
+| Layer | Owns |
+|-------|------|
+| Gate / Policy engine | **forge-runtime** `access/` |
+| SoftDeletes mixin + scope | **forge-runtime** `orm/` |
+| Login / JWT / User | product `modules/auth` |
+| roles / permissions tables | product app + access module |
 
 ## Non-goals
 
 - No project generator (see forge-kit)
+- No Typer console / stubs / Alembic wrappers (see forge-console)
 - No authentication / JWT / User models
 - No roles/permissions tables or seeders (product RBAC)
 - No Masonite / Cleo / MCP
@@ -55,7 +59,9 @@ Like Laravel: `Illuminate\Auth\Access` (Gate) lives in the framework; Spatie-sty
 | `SoftDeletes` | extras — soft-delete mixin + global query scope |
 | `RedisProvider` | extras — Redis factory |
 | `Gate` / `Policy` / `AccessProvider` | authorization engine (no RBAC schema) |
+| `EventBus` / `EventBusProvider` | in-process typed event dispatch |
 | `module_registry` | JSON enable/disable helpers |
+| `redis_startup` / `redis_shutdown` / `engine_shutdown` | composable FastAPI lifespan hooks |
 
 ## Install
 
@@ -129,12 +135,16 @@ Binds `logger`.
     {
         "url": lambda: settings.database.database_url,
         "soft_deletes": True,  # default — install SoftDeletes scope on boot
+        "on_boot": lambda app: db.configure(
+            engine_obj=app.make("db_engine"),
+            session_factory=app.make("db_session_factory"),
+        ),
     },
 )
 ```
 
 Binds `db_engine`, `db_session_factory`, `get_db`.  
-On `boot()`, installs a Session-level soft-delete scope (`deleted_at IS NULL` on selects) unless `soft_deletes=False`.
+On `boot()`, installs soft-delete scope unless `soft_deletes=False`, then runs optional `on_boot(app)`.
 
 ### SoftDeletes (`sqlalchemy` extra)
 
@@ -186,6 +196,26 @@ Not included: model events / quiet variants.
 ```
 
 Binds `redis_factory`, `get_redis`.
+
+### Lifespan hooks (compose via FastAPIProvider)
+
+One concern each. Wire with `on_startup` / `on_shutdown`:
+
+```python
+from forge_runtime import engine_shutdown, redis_shutdown, redis_startup
+
+(FastAPIProvider, {
+    "title": "API",
+    "on_startup": [redis_startup()],
+    "on_shutdown": [redis_shutdown(), engine_shutdown()],
+})
+```
+
+| Hook | Job |
+|------|-----|
+| `redis_startup` | `app.state.redis = redis_factory()` |
+| `redis_shutdown` | `await app.state.redis.aclose()` |
+| `engine_shutdown` | `await db_engine.dispose()` |
 
 ### AccessProvider (Gate / Policy)
 
@@ -297,16 +327,17 @@ forge-runtime itself is a library — it has no `public/` entry.
 
 **Don't**
 
-- Don't add Typer console, Alembic, or stubs here (forge-kit)  
+- Don't add Typer console, Alembic, or stubs here (forge-console / forge-kit)  
 - Don't add JWT / login / role-permission schema here  
 - Don't force every `Depends()` through the container  
 
 **Provider rules**
 
 1. `register()` — bind only  
-2. `boot()` — mount routers / side effects  
+2. `boot()` — mount routers / side effects / `on_boot`  
 3. Order matters (DB/Redis before FastAPI lifespan that uses them)  
-4. Stable bind names: `db_engine`, `redis_factory`, `fastapi`, `gate`
+4. Stable bind names: `db_engine`, `redis_factory`, `fastapi`, `gate`  
+5. Lifespan: `on_startup` / `on_shutdown` lists — one concern per hook
 
 ## Develop
 

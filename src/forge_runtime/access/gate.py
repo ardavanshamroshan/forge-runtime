@@ -12,7 +12,7 @@ PolicyFactory = Callable[[type], Any]
 
 
 class Gate:
-    """Authorization engine — Laravel-style Gate / Policy, no auth or RBAC tables."""
+    """Authorization engine — Gate / Policy authorization; no auth or RBAC tables."""
 
     def __init__(
         self,
@@ -56,7 +56,7 @@ class Gate:
         return self.cannot(user, ability, *arguments)
 
     def check(self, user: Any, abilities: str | Sequence[str], *arguments: Any) -> bool:
-        """True only if every ability is allowed (Laravel Gate::check)."""
+        """True only if every ability is allowed."""
         items = (abilities,) if isinstance(abilities, str) else abilities
         return all(self.can(user, ability, *arguments) for ability in items)
 
