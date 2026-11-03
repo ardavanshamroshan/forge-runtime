@@ -42,6 +42,7 @@ product app       → domain modules, secrets, Docker, CI
 | `LoggingProvider` | stdlib logging |
 | `FastAPIProvider` | FastAPI app + lifespan/routers |
 | `SQLAlchemyProvider` | extras — async engine/session |
+| `SoftDeletes` | extras — soft-delete mixin + global query scope |
 | `RedisProvider` | extras — Redis factory |
 | `module_registry` | JSON enable/disable helpers |
 
@@ -112,10 +113,54 @@ Binds `logger`.
 ### SQLAlchemyProvider (`sqlalchemy` extra)
 
 ```python
-(SQLAlchemyProvider, {"url": lambda: settings.database.database_url})
+(
+    SQLAlchemyProvider,
+    {
+        "url": lambda: settings.database.database_url,
+        "soft_deletes": True,  # default — install SoftDeletes scope on boot
+    },
+)
 ```
 
-Binds `db_engine`, `db_session_factory`, `get_db`.
+Binds `db_engine`, `db_session_factory`, `get_db`.  
+On `boot()`, installs a Session-level soft-delete scope (`deleted_at IS NULL` on selects) unless `soft_deletes=False`.
+
+### SoftDeletes (`sqlalchemy` extra)
+
+Mixin for mapped models. Scope lives on Session execute (once at provider boot), not per repository.
+
+```python
+from forge_runtime.orm import SoftDeletes, with_trashed, only_trashed, without_trashed
+
+class User(Base, TimestampMixin, SoftDeletes):
+    __tablename__ = "users"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    email: Mapped[str] = mapped_column(String(255), nullable=False)
+
+# soft delete / restore / hard delete
+user.delete()                       # sets deleted_at (+ updated_at if present)
+await session.commit()
+
+user.restore()
+await session.commit()
+
+await user.force_delete(session)    # hard delete
+await session.commit()
+
+user.trashed                        # True if deleted_at is set
+
+# queries (default = without trashed)
+await session.scalars(select(User))
+await session.scalars(with_trashed(select(User)))
+await session.scalars(only_trashed(select(User)))
+await session.scalars(without_trashed(select(User)))  # explicit default
+
+# same options on execute / get
+await session.get(User, id, execution_options={"with_trashed": True})
+```
+
+App owns the migration: add nullable `deleted_at`, and prefer partial unique indexes (`WHERE deleted_at IS NULL`) instead of plain unique on soft-deleted rows.  
+Not included: model events / quiet variants.
 
 ### RedisProvider (`redis` extra)
 
