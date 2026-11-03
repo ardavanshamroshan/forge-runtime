@@ -17,11 +17,7 @@ redis = [
   "redis>=5.2.0",
 ]
 dev = [
-  "httpx>=0.28.0",
-  "pytest>=8.3.0",
-  "pytest-asyncio>=0.24.0",
   "ruff>=0.8.0",
-  "aiosqlite>=0.20.0",
 ]
 
 [build-system]
@@ -31,16 +27,11 @@ build-backend = "hatchling.build"
 [tool.hatch.build.targets.wheel]
 packages = ["src/forge_runtime"]
 
-[tool.pytest.ini_options]
-asyncio_mode = "auto"
-asyncio_default_fixture_loop_scope = "function"
-testpaths = ["tests"]
-pythonpath = ["src"]
 
 [tool.ruff]
 line-length = 100
 target-version = "py312"
-src = ["src", "tests"]
+src = ["src"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B"]

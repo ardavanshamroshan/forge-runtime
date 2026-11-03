@@ -84,7 +84,7 @@ def without_trashed(statement: Any) -> Any:
 def install_soft_delete_scope() -> None:
     """Register global soft-delete filter on Session.do_orm_execute (idempotent).
 
-    Call once from SQLAlchemyProvider.boot / app bootstrap — not per repository.
+    Call once from SQLAlchemyServiceProvider.boot / app bootstrap — not per repository.
     """
     global _SCOPE_INSTALLED
     if _SCOPE_INSTALLED:

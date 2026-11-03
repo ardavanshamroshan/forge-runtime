@@ -1,6 +1,6 @@
 from forge_runtime.access import (
     AbilityResolver,
-    AccessProvider,
+    AccessServiceProvider,
     AuthorizationError,
     Gate,
     InspectResult,
@@ -9,19 +9,19 @@ from forge_runtime.access import (
 )
 from forge_runtime.application import Application
 from forge_runtime.container import Container
-from forge_runtime.events import Event, EventBus, EventBusProvider, dispatch
+from forge_runtime.events import Event, EventBus, EventBusServiceProvider, dispatch
 from forge_runtime.lifespan import engine_shutdown, redis_shutdown, redis_startup
 from forge_runtime.provider import Provider
 
 __all__ = [
     "AbilityResolver",
-    "AccessProvider",
+    "AccessServiceProvider",
     "Application",
     "AuthorizationError",
     "Container",
     "Event",
     "EventBus",
-    "EventBusProvider",
+    "EventBusServiceProvider",
     "Gate",
     "InspectResult",
     "Policy",

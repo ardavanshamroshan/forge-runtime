@@ -5,7 +5,7 @@ import logging
 from forge_runtime.provider import Provider
 
 
-class LoggingProvider(Provider):
+class LoggingServiceProvider(Provider):
     provider_key = "logging"
 
     def register(self) -> None:

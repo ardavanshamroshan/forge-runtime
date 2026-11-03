@@ -9,7 +9,7 @@ from redis.asyncio import Redis
 from forge_runtime.provider import Provider
 
 
-class RedisProvider(Provider):
+class RedisServiceProvider(Provider):
     """Bind Redis client factory and FastAPI dependency.
 
     Config:
@@ -27,7 +27,7 @@ class RedisProvider(Provider):
         if callable(url):
             url = url()
         if not url:
-            raise ValueError("RedisProvider requires config['url']")
+            raise ValueError("RedisServiceProvider requires config['url']")
 
         client_kwargs: dict[str, Any] = {"decode_responses": True}
         client_kwargs.update(self.config.get("client_kwargs") or {})
@@ -63,7 +63,7 @@ class RedisProvider(Provider):
                 if redis is not None:
                     await redis.aclose()
 
-            # Prefer lifespan hooks registered via FastAPIProvider config;
+            # Prefer lifespan hooks registered via FastAPIServiceProvider config;
             # also attach classic events if fastapi already exists.
             if self.app.bound("fastapi"):
                 fastapi = self.app.make("fastapi")

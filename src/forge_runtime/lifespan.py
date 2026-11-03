@@ -1,8 +1,8 @@
 """Composable FastAPI lifespan hooks for forge apps.
 
-Each helper does one job. Compose via FastAPIProvider:
+Each helper does one job. Compose via FastAPIServiceProvider:
 
-    (FastAPIProvider, {
+    (FastAPIServiceProvider, {
         "on_startup": [redis_startup()],
         "on_shutdown": [redis_shutdown(), engine_shutdown()],
     })
