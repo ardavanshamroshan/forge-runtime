@@ -1,17 +1,35 @@
-# forge-runtime
+<div align="center">
+  <img src="https://raw.githubusercontent.com/ardavanshamroshan/forge-runtime/main/.github/readme/banner.png" alt="Forge Runtime" width="100%">
+</div>
 
-Thin Application / Provider / Container **runtime** for modular FastAPI apps.
+<p align="center"><a href="#see-the-provider-lifecycle">Lifecycle</a> · <a href="#install">Install</a> · <a href="#usage">Usage</a> · <a href="#develop">Develop</a></p>
 
-Project scaffolding → [forge-kit](https://github.com/ardavanshamroshan/forge-kit).  
-Shared Typer console → [forge-console](https://github.com/ardavanshamroshan/forge-console).
+# Forge Runtime
+
+Start a modular FastAPI app with a shared provider lifecycle. A provider registers services in a container. Once every provider has registered, the application boots them.
+
+Use [Forge Kit](https://github.com/ardavanshamroshan/forge-kit#create-a-project) to generate an application and [Forge Console](https://github.com/ardavanshamroshan/forge-console) to add modules.
 
 ## See the provider lifecycle
 
-The [lifecycle test](tests/test_provider_lifecycle.py) lists a consumer before the provider that binds its dependency. It works because the application calls every provider’s `register()` before the first `boot()`. After installing the package, run `uv run python -m unittest discover -s tests -v` from this repository.
+Can a provider use a service registered by a provider listed after it? The [lifecycle test](tests/test_provider_lifecycle.py) deliberately puts the consumer first. Try it with Python 3.12+ and uv from this checkout.
+
+```bash
+uv sync
+uv run python -m unittest discover -s tests -v
+```
+
+The test should pass. Follow the two phases in the [application](src/forge_runtime/application.py) and trace the lookup into the [container](src/forge_runtime/container.py).
+
+```text
+register consumer → register dependency → boot consumer → boot dependency
+```
+
+The consumer can resolve the dependency in `boot()`. Moving that lookup to its own `register()` would make the result depend on provider order.
 
 ## Why
 
-FastAPI apps need a clear boot story: logging, DB, Redis, routers, lifespan. Copy-pasting `create_app()` drifts. **forge-runtime** owns only:
+Shared startup logic keeps logging, connections and router initialization consistent across applications. The core pieces are listed below.
 
 1. **Container** — bind / resolve services  
 2. **Provider** — `register()` then `boot()`  
