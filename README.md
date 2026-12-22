@@ -5,6 +5,10 @@ Thin Application / Provider / Container **runtime** for modular FastAPI apps.
 Project scaffolding → [forge-kit](https://github.com/ardavanshamroshan/forge-kit).  
 Shared Typer console → [forge-console](https://github.com/ardavanshamroshan/forge-console).
 
+## See the provider lifecycle
+
+The [lifecycle test](tests/test_provider_lifecycle.py) lists a consumer before the provider that binds its dependency. It works because the application calls every provider’s `register()` before the first `boot()`. After installing the package, run `uv run python -m unittest discover -s tests -v` from this repository.
+
 ## Why
 
 FastAPI apps need a clear boot story: logging, DB, Redis, routers, lifespan. Copy-pasting `create_app()` drifts. **forge-runtime** owns only:
