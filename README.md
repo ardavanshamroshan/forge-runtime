@@ -2,11 +2,13 @@
   <img src="https://raw.githubusercontent.com/ardavanshamroshan/forge-runtime/main/.github/readme/banner.png" alt="Forge Runtime" width="100%">
 </div>
 
-<p align="center"><a href="#see-the-provider-lifecycle">Lifecycle</a> · <a href="#install">Install</a> · <a href="#usage">Usage</a> · <a href="#develop">Develop</a></p>
+<p align="center"><a href="#see-the-provider-lifecycle">Lifecycle</a> · <a href="#install">Install</a> · <a href="#usage">Usage</a> · <a href="#develop">Develop</a> · <a href="README.fa.md" lang="fa" dir="rtl">معرفی فارسی</a></p>
 
 # Forge Runtime
 
-Start a modular FastAPI app with a shared provider lifecycle. A provider registers services in a container. Once every provider has registered, the application boots them.
+I wrote the shared core for my Forge projects so each module can register services, resolve dependencies and enforce access rules. The container and provider lifecycle handle startup. Gate and Policy handle authorization. Optional components cover soft deletes, database connections and Redis.
+
+A provider registers services in a container. Once every provider has registered, the application boots them.
 
 Use [Forge Kit](https://github.com/ardavanshamroshan/forge-kit#create-a-project) to generate an application and [Forge Console](https://github.com/ardavanshamroshan/forge-console) to add modules.
 
